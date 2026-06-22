@@ -1,0 +1,993 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>水管工冲刺挑战</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --sky: #8fd4ff;
+      --sky-deep: #4aa8e8;
+      --grass: #3fb45f;
+      --dirt: #9b5b34;
+      --brick: #c26932;
+      --ink: #172033;
+      --muted: #516174;
+      --panel: rgba(255, 255, 255, 0.9);
+      --coin: #ffd13d;
+      --danger: #d84737;
+      --pipe: #149458;
+      --water: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 14px;
+      font-family: "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+      color: var(--ink);
+      background:
+        linear-gradient(#ffffff88, transparent 32%),
+        linear-gradient(180deg, var(--sky) 0%, var(--sky-deep) 100%);
+      overflow: hidden;
+    }
+
+    .shell {
+      width: min(1120px, 100%);
+      display: grid;
+      gap: 10px;
+    }
+
+    .topbar,
+    .levelbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border: 2px solid #ffffffaa;
+      border-radius: 8px;
+      background: var(--panel);
+      box-shadow: 0 12px 28px #1f293722;
+      font-weight: 750;
+    }
+
+    .stats,
+    .actions,
+    .level-tabs {
+      display: flex;
+      gap: 9px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 84px;
+      white-space: nowrap;
+    }
+
+    .badge.coin::before {
+      content: "";
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--coin);
+      border: 2px solid #a87400;
+      box-shadow: inset 0 0 0 3px #ffe07a;
+    }
+
+    .badge.water::before {
+      content: "";
+      width: 14px;
+      height: 18px;
+      border-radius: 12px 12px 12px 3px;
+      background: var(--water);
+      transform: rotate(45deg);
+      border: 2px solid #0b82b7;
+    }
+
+    .keys {
+      display: flex;
+      gap: 6px;
+      color: #374151;
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    kbd {
+      min-width: 26px;
+      height: 24px;
+      display: inline-grid;
+      place-items: center;
+      padding: 0 7px;
+      border: 1px solid #9ca3af;
+      border-bottom-width: 3px;
+      border-radius: 5px;
+      background: #f8fafc;
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      border-radius: 7px;
+      padding: 10px 15px;
+      background: #e9443f;
+      color: #fff;
+      font: inherit;
+      font-weight: 850;
+      cursor: pointer;
+      box-shadow: inset 0 -4px 0 #a71f1d;
+    }
+
+    button:active {
+      transform: translateY(2px);
+      box-shadow: inset 0 -2px 0 #a71f1d;
+    }
+
+    button.secondary {
+      background: #ffffff;
+      color: var(--ink);
+      border: 2px solid #1f2937;
+      box-shadow: inset 0 -4px 0 #b9c0ca;
+    }
+
+    button.tab {
+      min-width: 78px;
+      padding: 8px 12px;
+      background: #ffffff;
+      color: var(--ink);
+      border: 2px solid #1f2937;
+      box-shadow: inset 0 -4px 0 #b9c0ca;
+    }
+
+    button.tab.active {
+      background: #1f2937;
+      color: #fff;
+      box-shadow: inset 0 -4px 0 #0f172a;
+    }
+
+    .game-wrap {
+      position: relative;
+      border: 3px solid #1f2937;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #8fd4ff;
+      box-shadow: 0 18px 45px #1118273b;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      image-rendering: pixelated;
+      background: transparent;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 160ms ease;
+      background: linear-gradient(#11182711, #11182755);
+    }
+
+    .overlay.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .dialog {
+      width: min(480px, 100%);
+      padding: 22px;
+      border: 3px solid #1f2937;
+      border-radius: 8px;
+      background: #fffffff2;
+      box-shadow: 0 18px 35px #11182733;
+      text-align: center;
+    }
+
+    .dialog h1 {
+      margin: 0 0 8px;
+      font-size: clamp(28px, 4vw, 44px);
+      letter-spacing: 0;
+    }
+
+    .dialog p {
+      margin: 0 0 16px;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+
+    .dialog .scoreline {
+      margin: 0 0 16px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .dialog-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .touch {
+      display: none;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .touch-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    .touch button {
+      pointer-events: auto;
+      width: 58px;
+      height: 48px;
+      padding: 0;
+      display: grid;
+      place-items: center;
+      background: #ffffffdd;
+      color: var(--ink);
+      box-shadow: inset 0 -4px 0 #9ca3af;
+      border: 2px solid #1f2937;
+      user-select: none;
+    }
+
+    @media (max-width: 760px) {
+      body {
+        place-items: start center;
+        padding: 10px;
+      }
+
+      .topbar,
+      .levelbar {
+        align-items: flex-start;
+      }
+
+      .keys {
+        display: none;
+      }
+
+      .touch {
+        display: grid;
+      }
+
+      button.tab {
+        min-width: 64px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section class="topbar">
+      <div class="stats">
+        <span>第 <span id="level">1</span>/<span id="levelTotal">3</span> 关</span>
+        <span class="badge coin">金币 <span id="coins">0</span>/<span id="totalCoins">0</span></span>
+        <span class="badge water">水滴 <span id="drops">0</span>/<span id="totalDrops">0</span></span>
+        <span>生命 <span id="lives">3</span></span>
+        <span>用时 <span id="time">0.0</span>s</span>
+        <span>最佳 <span id="best">--</span></span>
+      </div>
+      <div class="keys" aria-label="键盘操作">
+        <kbd>←</kbd><kbd>→</kbd><kbd>Space</kbd><kbd>P</kbd><span>移动 / 跳跃 / 暂停</span>
+      </div>
+    </section>
+
+    <section class="levelbar">
+      <div>
+        <strong id="levelName">屋顶热身</strong>
+        <span id="levelGoal">修好漏水管，冲到旗杆。</span>
+      </div>
+      <div class="actions">
+        <div class="level-tabs" id="levelTabs" aria-label="关卡选择"></div>
+        <button id="sound" class="secondary" type="button">音效 开</button>
+        <button id="pause" class="secondary" type="button">暂停</button>
+      </div>
+    </section>
+
+    <section class="game-wrap">
+      <canvas id="game" width="960" height="540"></canvas>
+      <div id="overlay" class="overlay show">
+        <div class="dialog">
+          <h1 id="title">水管工冲刺挑战</h1>
+          <p id="message">三段短关卡，收集金币和水滴，踩掉堵塞怪，尽快到达旗杆。</p>
+          <div id="scoreline" class="scoreline">方向键移动，空格跳跃，P 暂停。</div>
+          <div class="dialog-actions">
+            <button id="start" type="button">开始挑战</button>
+            <button id="restart" class="secondary" type="button">重玩本关</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="touch" aria-label="触摸操作">
+      <div class="touch-group">
+        <button type="button" data-key="ArrowLeft">←</button>
+        <button type="button" data-key="ArrowRight">→</button>
+      </div>
+      <button type="button" data-key="Space">跳</button>
+    </section>
+  </main>
+
+  <script>
+    const canvas = document.querySelector("#game");
+    const ctx = canvas.getContext("2d");
+    const ui = {
+      level: document.querySelector("#level"),
+      levelTotal: document.querySelector("#levelTotal"),
+      levelName: document.querySelector("#levelName"),
+      levelGoal: document.querySelector("#levelGoal"),
+      levelTabs: document.querySelector("#levelTabs"),
+      coins: document.querySelector("#coins"),
+      totalCoins: document.querySelector("#totalCoins"),
+      drops: document.querySelector("#drops"),
+      totalDrops: document.querySelector("#totalDrops"),
+      lives: document.querySelector("#lives"),
+      time: document.querySelector("#time"),
+      best: document.querySelector("#best"),
+      overlay: document.querySelector("#overlay"),
+      title: document.querySelector("#title"),
+      message: document.querySelector("#message"),
+      scoreline: document.querySelector("#scoreline"),
+      start: document.querySelector("#start"),
+      restart: document.querySelector("#restart"),
+      pause: document.querySelector("#pause"),
+      sound: document.querySelector("#sound")
+    };
+
+    const W = canvas.width;
+    const H = canvas.height;
+    const world = { gravity: 1900 };
+    const keys = new Set();
+    const storageKey = "plumber-platformer-best-v2";
+    const bestTimes = JSON.parse(localStorage.getItem(storageKey) || "{}");
+
+    let audio;
+    let soundOn = true;
+    let state;
+    let currentLevel = 0;
+
+    const levels = [
+      {
+        name: "屋顶热身",
+        goal: "短距离冲刺，熟悉跳跃和踩怪。",
+        width: 2400,
+        timeTarget: 32,
+        spawn: { x: 80, y: 360 },
+        platforms: [
+          { x: 0, y: 472, w: 660, h: 68, type: "ground" },
+          { x: 725, y: 472, w: 470, h: 68, type: "ground" },
+          { x: 1260, y: 472, w: 520, h: 68, type: "ground" },
+          { x: 1860, y: 472, w: 540, h: 68, type: "ground" },
+          { x: 320, y: 360, w: 210, h: 28, type: "brick" },
+          { x: 760, y: 330, w: 250, h: 28, type: "brick" },
+          { x: 1120, y: 390, w: 180, h: 28, type: "brick" },
+          { x: 1460, y: 315, w: 250, h: 28, type: "brick" },
+          { x: 1980, y: 350, w: 220, h: 28, type: "brick" }
+        ],
+        coins: [[382, 318], [448, 318], [830, 288], [900, 288], [970, 288], [1188, 350], [1515, 274], [1585, 274], [2050, 310]],
+        drops: [[620, 422], [1375, 422], [2220, 422]],
+        enemies: [
+          { x: 560, y: 428, min: 440, max: 640 },
+          { x: 980, y: 428, min: 790, max: 1120 },
+          { x: 1660, y: 428, min: 1300, max: 1760 }
+        ],
+        pipes: [{ x: 530, y: 420, h: 52 }, { x: 1740, y: 420, h: 52 }],
+        flag: { x: 2265, y: 244, w: 18, h: 228 }
+      },
+      {
+        name: "阀门街区",
+        goal: "台阶更密，路线选择会影响成绩。",
+        width: 2850,
+        timeTarget: 42,
+        spawn: { x: 70, y: 360 },
+        platforms: [
+          { x: 0, y: 472, w: 520, h: 68, type: "ground" },
+          { x: 600, y: 472, w: 360, h: 68, type: "ground" },
+          { x: 1050, y: 472, w: 420, h: 68, type: "ground" },
+          { x: 1580, y: 472, w: 360, h: 68, type: "ground" },
+          { x: 2020, y: 472, w: 830, h: 68, type: "ground" },
+          { x: 270, y: 370, w: 190, h: 28, type: "brick" },
+          { x: 650, y: 335, w: 190, h: 28, type: "brick" },
+          { x: 1010, y: 300, w: 190, h: 28, type: "brick" },
+          { x: 1290, y: 365, w: 210, h: 28, type: "brick" },
+          { x: 1660, y: 330, w: 230, h: 28, type: "brick" },
+          { x: 2140, y: 355, w: 230, h: 28, type: "brick" },
+          { x: 2460, y: 285, w: 180, h: 28, type: "brick" }
+        ],
+        coins: [[320, 328], [390, 328], [705, 292], [775, 292], [1060, 258], [1130, 258], [1348, 324], [1725, 288], [1800, 288], [2210, 314], [2280, 314], [2520, 244], [2585, 244]],
+        drops: [[880, 424], [1515, 424], [1965, 424], [2700, 424]],
+        enemies: [
+          { x: 420, y: 428, min: 320, max: 500 },
+          { x: 830, y: 428, min: 650, max: 940 },
+          { x: 1380, y: 428, min: 1090, max: 1460 },
+          { x: 2280, y: 428, min: 2050, max: 2500 }
+        ],
+        pipes: [{ x: 930, y: 408, h: 64 }, { x: 1935, y: 396, h: 76 }],
+        flag: { x: 2725, y: 244, w: 18, h: 228 }
+      },
+      {
+        name: "终点水塔",
+        goal: "最长的一关，收集满水滴会给结算加成。",
+        width: 3300,
+        timeTarget: 55,
+        spawn: { x: 75, y: 360 },
+        platforms: [
+          { x: 0, y: 472, w: 560, h: 68, type: "ground" },
+          { x: 660, y: 472, w: 340, h: 68, type: "ground" },
+          { x: 1090, y: 472, w: 390, h: 68, type: "ground" },
+          { x: 1570, y: 472, w: 390, h: 68, type: "ground" },
+          { x: 2050, y: 472, w: 360, h: 68, type: "ground" },
+          { x: 2500, y: 472, w: 800, h: 68, type: "ground" },
+          { x: 300, y: 360, w: 200, h: 28, type: "brick" },
+          { x: 700, y: 330, w: 210, h: 28, type: "brick" },
+          { x: 1120, y: 365, w: 210, h: 28, type: "brick" },
+          { x: 1430, y: 285, w: 170, h: 28, type: "brick" },
+          { x: 1660, y: 335, w: 240, h: 28, type: "brick" },
+          { x: 2140, y: 315, w: 220, h: 28, type: "brick" },
+          { x: 2570, y: 360, w: 210, h: 28, type: "brick" },
+          { x: 2860, y: 300, w: 190, h: 28, type: "brick" }
+        ],
+        coins: [[355, 318], [425, 318], [750, 288], [820, 288], [1180, 324], [1490, 244], [1725, 292], [1800, 292], [2205, 274], [2275, 274], [2630, 320], [2700, 320], [2925, 258], [2990, 258], [3150, 424]],
+        drops: [[610, 424], [1038, 424], [1530, 244], [1995, 424], [2460, 424], [3090, 424]],
+        enemies: [
+          { x: 460, y: 428, min: 340, max: 540 },
+          { x: 875, y: 428, min: 690, max: 980 },
+          { x: 1320, y: 428, min: 1120, max: 1460 },
+          { x: 1810, y: 428, min: 1600, max: 1940 },
+          { x: 2290, y: 428, min: 2080, max: 2380 },
+          { x: 2860, y: 428, min: 2580, max: 3080 }
+        ],
+        pipes: [{ x: 980, y: 408, h: 64 }, { x: 2410, y: 388, h: 84 }, { x: 3070, y: 420, h: 52 }],
+        flag: { x: 3180, y: 244, w: 18, h: 228 }
+      }
+    ];
+
+    ui.levelTotal.textContent = levels.length;
+
+    function playTone(freq, duration = 0.08, type = "square", gain = 0.045) {
+      if (!soundOn) return;
+      audio ||= new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audio.createOscillator();
+      const vol = audio.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      vol.gain.value = gain;
+      osc.connect(vol);
+      vol.connect(audio.destination);
+      osc.start();
+      vol.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + duration);
+      osc.stop(audio.currentTime + duration);
+    }
+
+    function formatTime(value) {
+      return Number.isFinite(value) ? `${value.toFixed(1)}s` : "--";
+    }
+
+    function buildLevelTabs() {
+      ui.levelTabs.innerHTML = "";
+      levels.forEach((level, index) => {
+        const button = document.createElement("button");
+        button.className = "tab";
+        button.type = "button";
+        button.textContent = `${index + 1}`;
+        button.title = level.name;
+        button.addEventListener("click", () => {
+          currentLevel = index;
+          resetGame(false);
+          showIntro();
+        });
+        ui.levelTabs.append(button);
+      });
+    }
+
+    function updateLevelUi() {
+      const level = levels[currentLevel];
+      ui.level.textContent = currentLevel + 1;
+      ui.levelName.textContent = level.name;
+      ui.levelGoal.textContent = level.goal;
+      ui.best.textContent = formatTime(bestTimes[currentLevel]);
+      [...ui.levelTabs.children].forEach((button, index) => {
+        button.classList.toggle("active", index === currentLevel);
+      });
+    }
+
+    function resetGame(startRunning = true) {
+      const level = levels[currentLevel];
+      state = {
+        running: startRunning,
+        paused: false,
+        completed: false,
+        camera: 0,
+        coins: 0,
+        drops: 0,
+        lives: 3,
+        elapsed: 0,
+        player: {
+          x: level.spawn.x, y: level.spawn.y, w: 34, h: 48, vx: 0, vy: 0,
+          grounded: false, invincible: 0, facing: 1
+        },
+        platforms: level.platforms.map((p) => ({ ...p })),
+        coinsList: level.coins.map(([x, y]) => ({ x, y, r: 13, taken: false, bob: Math.random() * 6 })),
+        dropsList: level.drops.map(([x, y]) => ({ x, y, r: 11, taken: false, bob: Math.random() * 6 })),
+        enemies: level.enemies.map((e) => ({ ...e, w: 38, h: 32, vx: 72, alive: true })),
+        pipes: level.pipes.map((p) => ({ ...p, w: 52 })),
+        flag: { ...level.flag }
+      };
+      keys.clear();
+      ui.overlay.classList.toggle("show", !startRunning);
+      updateLevelUi();
+      updateUi();
+      if (startRunning) playTone(520, 0.09, "triangle");
+    }
+
+    function showIntro() {
+      const level = levels[currentLevel];
+      ui.title.textContent = "水管工冲刺挑战";
+      ui.message.textContent = `${level.name}：${level.goal}`;
+      ui.scoreline.textContent = `目标时间 ${level.timeTarget}s，方向键移动，空格跳跃，P 暂停。`;
+      ui.start.textContent = "开始挑战";
+      ui.restart.textContent = "重玩本关";
+      ui.overlay.classList.add("show");
+      updateLevelUi();
+      updateUi();
+    }
+
+    function updateUi() {
+      ui.coins.textContent = state.coins;
+      ui.totalCoins.textContent = state.coinsList.length;
+      ui.drops.textContent = state.drops;
+      ui.totalDrops.textContent = state.dropsList.length;
+      ui.lives.textContent = state.lives;
+      ui.time.textContent = state.elapsed.toFixed(1);
+      ui.pause.textContent = state.paused ? "继续" : "暂停";
+    }
+
+    function endGame(won, reason) {
+      state.running = false;
+      state.paused = false;
+      state.completed = won;
+      const level = levels[currentLevel];
+      const perfect = state.coins === state.coinsList.length && state.drops === state.dropsList.length;
+      const fast = state.elapsed <= level.timeTarget;
+      const oldBest = bestTimes[currentLevel];
+
+      if (won && (!oldBest || state.elapsed < oldBest)) {
+        bestTimes[currentLevel] = Number(state.elapsed.toFixed(1));
+        localStorage.setItem(storageKey, JSON.stringify(bestTimes));
+      }
+
+      ui.title.textContent = won ? "通关成功" : "再来一局";
+      ui.message.textContent = reason;
+      ui.scoreline.textContent = won
+        ? `用时 ${state.elapsed.toFixed(1)}s · 金币 ${state.coins}/${state.coinsList.length} · 水滴 ${state.drops}/${state.dropsList.length} · ${perfect ? "全收集" : "仍可优化"} · ${fast ? "达成竞速目标" : "还差一点速度"}`
+        : `当前用时 ${state.elapsed.toFixed(1)}s · 金币 ${state.coins}/${state.coinsList.length}`;
+      ui.start.textContent = won && currentLevel < levels.length - 1 ? "下一关" : "再次挑战";
+      ui.restart.textContent = "重玩本关";
+      ui.overlay.classList.add("show");
+      updateLevelUi();
+      updateUi();
+      playTone(won ? 880 : 180, won ? 0.18 : 0.22, won ? "triangle" : "sawtooth", won ? 0.05 : 0.035);
+    }
+
+    function togglePause() {
+      if (!state.running && !state.paused) return;
+      state.paused = !state.paused;
+      state.running = !state.paused;
+      if (state.paused) {
+        ui.title.textContent = "已暂停";
+        ui.message.textContent = "观察路线，想好下一跳。";
+        ui.scoreline.textContent = `当前用时 ${state.elapsed.toFixed(1)}s`;
+        ui.start.textContent = "继续";
+        ui.overlay.classList.add("show");
+      } else {
+        ui.overlay.classList.remove("show");
+      }
+      updateUi();
+    }
+
+    function rectsTouch(a, b) {
+      return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+
+    function platformCollision(player, platform, prevY) {
+      if (!rectsTouch(player, platform)) return;
+      const fallingOnto = prevY + player.h <= platform.y && player.vy >= 0;
+      if (fallingOnto) {
+        player.y = platform.y - player.h;
+        player.vy = 0;
+        player.grounded = true;
+        return;
+      }
+
+      const fromBelow = prevY >= platform.y + platform.h && player.vy < 0;
+      if (fromBelow) {
+        player.y = platform.y + platform.h;
+        player.vy = 120;
+        return;
+      }
+
+      if (player.x + player.w / 2 < platform.x + platform.w / 2) {
+        player.x = platform.x - player.w;
+      } else {
+        player.x = platform.x + platform.w;
+      }
+      player.vx = 0;
+    }
+
+    function damagePlayer() {
+      const p = state.player;
+      if (p.invincible > 0) return;
+      state.lives -= 1;
+      p.invincible = 1.4;
+      p.vy = -520;
+      p.vx = -260 * p.facing;
+      playTone(160, 0.12, "sawtooth", 0.035);
+      if (state.lives <= 0) {
+        endGame(false, "生命用完了。踩到敌人头顶能消灭它们，侧面碰撞会受伤。");
+      }
+    }
+
+    function collectItem(item, kind) {
+      item.taken = true;
+      if (kind === "coin") {
+        state.coins += 1;
+        playTone(720, 0.055);
+      } else {
+        state.drops += 1;
+        playTone(980, 0.07, "triangle");
+      }
+    }
+
+    function update(dt) {
+      if (!state.running) return;
+      const level = levels[currentLevel];
+      const p = state.player;
+      state.elapsed += dt;
+
+      const left = keys.has("ArrowLeft") || keys.has("KeyA");
+      const right = keys.has("ArrowRight") || keys.has("KeyD");
+      const jump = keys.has("Space") || keys.has("ArrowUp") || keys.has("KeyW");
+
+      const accel = p.grounded ? 2600 : 1500;
+      const maxSpeed = 292;
+      if (left) {
+        p.vx -= accel * dt;
+        p.facing = -1;
+      }
+      if (right) {
+        p.vx += accel * dt;
+        p.facing = 1;
+      }
+      if (!left && !right) p.vx *= p.grounded ? 0.76 : 0.96;
+      p.vx = Math.max(-maxSpeed, Math.min(maxSpeed, p.vx));
+
+      if (jump && p.grounded) {
+        p.vy = -690;
+        p.grounded = false;
+        playTone(430, 0.06, "square", 0.03);
+      }
+
+      const prevY = p.y;
+      p.vy += world.gravity * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.grounded = false;
+
+      for (const platform of state.platforms) platformCollision(p, platform, prevY);
+
+      p.x = Math.max(0, Math.min(level.width - p.w, p.x));
+      if (p.y > H + 140) {
+        state.lives -= 1;
+        playTone(120, 0.18, "sawtooth", 0.035);
+        if (state.lives <= 0) {
+          endGame(false, "掉进坑里太多次了。放慢起跳点会更稳。");
+          return;
+        }
+        Object.assign(p, { x: Math.max(60, state.camera + 40), y: 250, vx: 0, vy: 0, invincible: 1.2 });
+      }
+
+      p.invincible = Math.max(0, p.invincible - dt);
+
+      for (const coin of state.coinsList) {
+        if (!coin.taken && rectsTouch(p, { x: coin.x - coin.r, y: coin.y - coin.r, w: coin.r * 2, h: coin.r * 2 })) {
+          collectItem(coin, "coin");
+        }
+      }
+
+      for (const drop of state.dropsList) {
+        if (!drop.taken && rectsTouch(p, { x: drop.x - drop.r, y: drop.y - drop.r, w: drop.r * 2, h: drop.r * 2 })) {
+          collectItem(drop, "drop");
+        }
+      }
+
+      for (const enemy of state.enemies) {
+        if (!enemy.alive) continue;
+        enemy.x += enemy.vx * dt;
+        if (enemy.x < enemy.min || enemy.x + enemy.w > enemy.max) {
+          enemy.vx *= -1;
+          enemy.x = Math.max(enemy.min, Math.min(enemy.max - enemy.w, enemy.x));
+        }
+        if (rectsTouch(p, enemy)) {
+          const stomp = prevY + p.h <= enemy.y + 8 && p.vy > 0;
+          if (stomp) {
+            enemy.alive = false;
+            p.vy = -430;
+            state.coins += 1;
+            playTone(560, 0.06);
+          } else {
+            damagePlayer();
+          }
+        }
+      }
+
+      if (rectsTouch(p, state.flag)) {
+        const message = state.drops === state.dropsList.length
+          ? "水路全部修通，城市水塔重新运转。"
+          : "到达旗杆，但还有水滴可以收集。";
+        endGame(true, message);
+      }
+
+      state.camera = Math.max(0, Math.min(level.width - W, p.x - W * 0.42));
+      updateUi();
+    }
+
+    function drawCloud(x, y, scale) {
+      ctx.fillStyle = "#ffffffdd";
+      ctx.beginPath();
+      ctx.arc(x, y, 18 * scale, 0, Math.PI * 2);
+      ctx.arc(x + 24 * scale, y - 9 * scale, 24 * scale, 0, Math.PI * 2);
+      ctx.arc(x + 54 * scale, y, 20 * scale, 0, Math.PI * 2);
+      ctx.rect(x - 4 * scale, y, 64 * scale, 17 * scale);
+      ctx.fill();
+    }
+
+    function drawBackground() {
+      const cam = state.camera;
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, "#8fd4ff");
+      grad.addColorStop(1, "#56b5ef");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      drawCloud(120 - cam * 0.18, 82, 1.1);
+      drawCloud(520 - cam * 0.12, 118, 0.78);
+      drawCloud(900 - cam * 0.15, 72, 1.0);
+      drawCloud(1350 - cam * 0.18, 100, 0.95);
+
+      ctx.fillStyle = "#5bbb67";
+      for (let x = -150; x < W + 220; x += 250) {
+        const px = x - (cam * 0.32 % 250);
+        ctx.beginPath();
+        ctx.moveTo(px, 472);
+        ctx.lineTo(px + 130, 230);
+        ctx.lineTo(px + 265, 472);
+        ctx.fill();
+      }
+    }
+
+    function drawPlatform(p) {
+      const x = Math.round(p.x - state.camera);
+      if (p.type === "ground") {
+        ctx.fillStyle = "#3fb45f";
+        ctx.fillRect(x, p.y, p.w, 18);
+        ctx.fillStyle = "#9b5b34";
+        ctx.fillRect(x, p.y + 18, p.w, p.h - 18);
+        ctx.fillStyle = "#784223";
+        for (let tx = x; tx < x + p.w; tx += 38) ctx.fillRect(tx, p.y + 18, 2, p.h - 18);
+      } else {
+        ctx.fillStyle = "#c26932";
+        ctx.fillRect(x, p.y, p.w, p.h);
+        ctx.strokeStyle = "#74391f";
+        ctx.lineWidth = 2;
+        for (let tx = x; tx < x + p.w; tx += 42) ctx.strokeRect(tx, p.y, 42, p.h);
+      }
+    }
+
+    function drawPipe(pipe) {
+      const x = pipe.x - state.camera;
+      ctx.fillStyle = "#0f7f4d";
+      ctx.fillRect(x, pipe.y, pipe.w, pipe.h);
+      ctx.fillStyle = "#149458";
+      ctx.fillRect(x - 7, pipe.y - 14, pipe.w + 14, 18);
+      ctx.fillStyle = "#3bd37d";
+      ctx.fillRect(x + 9, pipe.y + 8, 8, pipe.h - 10);
+    }
+
+    function drawCoin(coin) {
+      if (coin.taken) return;
+      const y = coin.y + Math.sin(state.elapsed * 5 + coin.bob) * 4;
+      const x = coin.x - state.camera;
+      ctx.fillStyle = "#a87400";
+      ctx.beginPath();
+      ctx.ellipse(x, y, coin.r * 0.76, coin.r, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffd13d";
+      ctx.beginPath();
+      ctx.ellipse(x - 2, y - 1, coin.r * 0.62, coin.r * 0.84, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawDrop(drop) {
+      if (drop.taken) return;
+      const x = drop.x - state.camera;
+      const y = drop.y + Math.sin(state.elapsed * 4 + drop.bob) * 5;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = "#0b82b7";
+      ctx.fillRect(-8, -8, 17, 17);
+      ctx.beginPath();
+      ctx.arc(0, 0, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(-5, -5, 12, 12);
+      ctx.beginPath();
+      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawEnemy(e) {
+      if (!e.alive) return;
+      const x = e.x - state.camera;
+      ctx.fillStyle = "#7a3a2b";
+      ctx.beginPath();
+      ctx.ellipse(x + e.w / 2, e.y + 15, e.w / 2, 17, 0, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = "#f4d2a3";
+      ctx.fillRect(x + 7, e.y + 16, e.w - 14, 12);
+      ctx.fillStyle = "#111827";
+      ctx.fillRect(x + 10, e.y + 13, 4, 4);
+      ctx.fillRect(x + 24, e.y + 13, 4, 4);
+      ctx.fillStyle = "#4b2d1c";
+      ctx.fillRect(x + 5, e.y + 29, 9, 4);
+      ctx.fillRect(x + e.w - 14, e.y + 29, 9, 4);
+    }
+
+    function drawPlayer() {
+      const p = state.player;
+      const x = Math.round(p.x - state.camera);
+      const y = Math.round(p.y);
+      if (p.invincible > 0 && Math.floor(state.elapsed * 18) % 2 === 0) return;
+
+      ctx.save();
+      ctx.translate(x + p.w / 2, y);
+      ctx.scale(p.facing, 1);
+      ctx.translate(-p.w / 2, 0);
+
+      ctx.fillStyle = "#dc2626";
+      ctx.fillRect(3, 0, 28, 11);
+      ctx.fillRect(8, -5, 18, 7);
+      ctx.fillStyle = "#f2b27d";
+      ctx.fillRect(7, 9, 22, 15);
+      ctx.fillStyle = "#3b2417";
+      ctx.fillRect(23, 13, 7, 4);
+      ctx.fillRect(14, 11, 4, 4);
+      ctx.fillStyle = "#2563eb";
+      ctx.fillRect(6, 24, 23, 19);
+      ctx.fillStyle = "#dc2626";
+      ctx.fillRect(3, 24, 8, 15);
+      ctx.fillRect(25, 24, 8, 15);
+      ctx.fillStyle = "#f2b27d";
+      ctx.fillRect(0, 35, 8, 8);
+      ctx.fillRect(28, 35, 8, 8);
+      ctx.fillStyle = "#3b2417";
+      ctx.fillRect(3, 43, 12, 5);
+      ctx.fillRect(20, 43, 12, 5);
+      ctx.restore();
+    }
+
+    function drawFlag() {
+      const f = state.flag;
+      const x = f.x - state.camera;
+      ctx.fillStyle = "#e5e7eb";
+      ctx.fillRect(x, f.y, f.w, f.h);
+      ctx.fillStyle = "#16a34a";
+      ctx.fillRect(x + f.w, f.y + 10, 78, 42);
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(x + f.w + 13, f.y + 20, 18, 18);
+    }
+
+    function drawProgress() {
+      const level = levels[currentLevel];
+      const progress = Math.min(1, (state.player.x + state.player.w) / level.flag.x);
+      ctx.fillStyle = "#ffffffcc";
+      ctx.fillRect(22, 18, 190, 12);
+      ctx.fillStyle = progress > 0.85 ? "#16a34a" : "#e9443f";
+      ctx.fillRect(22, 18, 190 * progress, 12);
+      ctx.strokeStyle = "#1f2937";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(22, 18, 190, 12);
+    }
+
+    function render() {
+      drawBackground();
+      for (const pipe of state.pipes) drawPipe(pipe);
+      for (const platform of state.platforms) drawPlatform(platform);
+      drawFlag();
+      for (const coin of state.coinsList) drawCoin(coin);
+      for (const drop of state.dropsList) drawDrop(drop);
+      for (const enemy of state.enemies) drawEnemy(enemy);
+      drawPlayer();
+      drawProgress();
+    }
+
+    let last = 0;
+    function loop(time) {
+      const dt = Math.min(0.033, (time - last) / 1000 || 0);
+      last = time;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    function setKey(event, code, pressed) {
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "Space"].includes(code)) event.preventDefault();
+      if (code === "KeyP" && pressed && !event.repeat) {
+        event.preventDefault();
+        togglePause();
+        return;
+      }
+      if (pressed) keys.add(code);
+      else keys.delete(code);
+    }
+
+    window.addEventListener("keydown", (event) => setKey(event, event.code, true));
+    window.addEventListener("keyup", (event) => setKey(event, event.code, false));
+
+    ui.start.addEventListener("click", () => {
+      if (state.paused) {
+        togglePause();
+        return;
+      }
+      if (state.completed && currentLevel < levels.length - 1) currentLevel += 1;
+      resetGame(true);
+    });
+
+    ui.restart.addEventListener("click", () => resetGame(true));
+    ui.pause.addEventListener("click", togglePause);
+    ui.sound.addEventListener("click", () => {
+      soundOn = !soundOn;
+      ui.sound.textContent = `音效 ${soundOn ? "开" : "关"}`;
+      if (soundOn) playTone(660, 0.06, "triangle");
+    });
+
+    document.querySelectorAll(".touch button").forEach((button) => {
+      const code = button.dataset.key;
+      button.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        keys.add(code);
+        button.setPointerCapture(event.pointerId);
+      });
+      button.addEventListener("pointerup", () => keys.delete(code));
+      button.addEventListener("pointercancel", () => keys.delete(code));
+      button.addEventListener("pointerleave", () => keys.delete(code));
+    });
+
+    buildLevelTabs();
+    resetGame(false);
+    showIntro();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
